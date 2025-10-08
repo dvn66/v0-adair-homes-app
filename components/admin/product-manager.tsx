@@ -70,18 +70,10 @@ export function ProductManager() {
 
   const loadProducts = async () => {
     try {
-      const { data, error } = await supabase
-        .from("products")
-        .select(`
-          *,
-          subcategories(
-            name,
-            categories(name)
-          )
-        `)
-        .order("name")
+      const response = await fetch("/api/admin/products")
+      const { data, error } = await response.json()
 
-      if (error) throw error
+      if (error) throw new Error(error)
       setProducts(data || [])
 
       if (data) {
@@ -89,6 +81,7 @@ export function ProductManager() {
       }
     } catch (error) {
       console.error("Error loading products:", error)
+      toast.error("Failed to load products")
     } finally {
       setLoading(false)
     }
@@ -116,14 +109,26 @@ export function ProductManager() {
   const handleSaveProduct = async (productData: Partial<Product>) => {
     try {
       if (selectedProduct?.id) {
-        const { error } = await supabase.from("products").update(productData).eq("id", selectedProduct.id)
+        const response = await fetch(`/api/admin/products/${selectedProduct.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(productData),
+        })
 
-        if (error) throw error
+        const result = await response.json()
+        if (result.error) throw new Error(result.error)
+
         toast.success("Product updated successfully")
       } else {
-        const { error } = await supabase.from("products").insert(productData)
+        const response = await fetch("/api/admin/products", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(productData),
+        })
 
-        if (error) throw error
+        const result = await response.json()
+        if (result.error) throw new Error(result.error)
+
         toast.success("Product created successfully")
       }
 
@@ -132,7 +137,7 @@ export function ProductManager() {
       setSelectedProduct(null)
     } catch (error) {
       console.error("Error saving product:", error)
-      toast.error("Failed to save product")
+      toast.error(error instanceof Error ? error.message : "Failed to save product")
     }
   }
 
@@ -140,14 +145,18 @@ export function ProductManager() {
     if (!confirm("Are you sure you want to delete this product?")) return
 
     try {
-      const { error } = await supabase.from("products").delete().eq("id", productId)
+      const response = await fetch(`/api/admin/products/${productId}`, {
+        method: "DELETE",
+      })
 
-      if (error) throw error
+      const result = await response.json()
+      if (result.error) throw new Error(result.error)
+
       toast.success("Product deleted successfully")
       loadProducts()
     } catch (error) {
       console.error("Error deleting product:", error)
-      toast.error("Failed to delete product")
+      toast.error(error instanceof Error ? error.message : "Failed to delete product")
     }
   }
 
